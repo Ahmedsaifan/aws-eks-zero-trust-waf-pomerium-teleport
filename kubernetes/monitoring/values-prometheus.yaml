@@ -1,0 +1,61 @@
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  serviceAccount:
+    name: grafana
+    annotations:
+      eks.amazonaws.com/role-arn: ${GRAFANA_ROLE_ARN}
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+  grafana.ini:
+    server:
+      root_url: https://grafana.apps.${DOMAIN}
+    auth:
+      disable_login_form: true
+    auth.anonymous:
+      enabled: false
+    # Verifies Pomerium's signature, unlike auth.proxy which trusts plain headers.
+    auth.jwt:
+      enabled: true
+      header_name: X-Pomerium-Jwt-Assertion
+      email_claim: email
+      username_claim: sub
+      jwk_set_url: https://grafana.apps.${DOMAIN}/.well-known/pomerium/jwks.json
+      expect_claims: '{"iss":"grafana.apps.${DOMAIN}","aud":"grafana.apps.${DOMAIN}"}'
+      cache_ttl: 60m
+      auto_sign_up: true
+      role_attribute_path: "email == '${ADMIN_EMAIL}' && 'Admin' || 'Viewer'"
+  additionalDataSources:
+    - name: CloudWatch
+      uid: cloudwatch
+      type: cloudwatch
+      jsonData:
+        authType: default
+        defaultRegion: ${AWS_REGION}
+
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    additionalScrapeConfigs:
+      - job_name: pomerium
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names: [pomerium]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_endpoint_port_name]
+            regex: metrics
+            action: keep
+      - job_name: teleport
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [teleport-system]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_container_port_number]
+            regex: "3000"
+            action: keep

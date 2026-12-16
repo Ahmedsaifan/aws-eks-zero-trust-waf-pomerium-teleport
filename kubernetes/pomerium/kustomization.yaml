@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - github.com/pomerium/ingress-controller/config/default?ref=0-34-0
+patches:
+  # The ALB (with WAF) is the only public entry point, so no extra load balancer.
+  - target:
+      kind: Service
+      name: pomerium-proxy
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: ClusterIP

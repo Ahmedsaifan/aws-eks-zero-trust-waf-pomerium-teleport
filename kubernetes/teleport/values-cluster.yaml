@@ -1,0 +1,42 @@
+chartMode: aws
+clusterName: teleport.${DOMAIN}
+proxyListenerMode: multiplex
+enterprise: false
+
+aws:
+  region: ${AWS_REGION}
+  backendTable: ${CLUSTER_NAME}-teleport-backend
+  auditLogTable: ${CLUSTER_NAME}-teleport-events
+  auditLogMirrorOnStdout: true
+  sessionRecordingBucket: ${SESSION_BUCKET}
+  backups: true
+  dynamoAutoScaling: false
+
+authentication:
+  type: github
+  localAuth: true  # keeps one break-glass local admin
+
+highAvailability:
+  replicaCount: 2
+
+# TLS terminates at the ALB (ACM certificate) so that WAF can inspect requests.
+service:
+  type: ClusterIP
+ingress:
+  enabled: true
+  spec:
+    ingressClassName: alb
+
+annotations:
+  serviceAccount:
+    eks.amazonaws.com/role-arn: ${TELEPORT_ROLE_ARN}
+  ingress:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/backend-protocol: HTTPS
+    alb.ingress.kubernetes.io/healthcheck-protocol: HTTPS
+    alb.ingress.kubernetes.io/healthcheck-path: /webapi/ping
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=350
+    alb.ingress.kubernetes.io/wafv2-acl-arn: ${WAF_TELEPORT_ACL_ARN}

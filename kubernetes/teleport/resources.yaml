@@ -1,0 +1,65 @@
+# Applied with: tctl create -f
+kind: token
+version: v2
+metadata:
+  name: kube-agent
+spec:
+  roles: [Kube]
+  join_method: kubernetes
+  kubernetes:
+    type: in_cluster
+    allow:
+      - service_account: "teleport-system:teleport-agent"
+---
+kind: role
+version: v7
+metadata:
+  name: eks-viewer
+spec:
+  options:
+    max_session_ttl: 8h
+  allow:
+    kubernetes_labels:
+      "*": "*"
+    kubernetes_groups: ["platform-viewers"]
+    kubernetes_resources:
+      - kind: "*"
+        namespace: "*"
+        name: "*"
+        verbs: ["get", "list", "watch"]
+---
+kind: role
+version: v7
+metadata:
+  name: eks-operator
+spec:
+  options:
+    max_session_ttl: 1h
+    record_session:
+      default: strict
+  allow:
+    kubernetes_labels:
+      "*": "*"
+    kubernetes_groups: ["platform-operators"]
+    kubernetes_resources:
+      - kind: pod
+        namespace: "*"
+        name: "*"
+        verbs: ["get", "list", "watch", "exec"]
+---
+kind: github
+version: v3
+metadata:
+  name: github
+spec:
+  display: GitHub
+  client_id: ${GITHUB_TELEPORT_CLIENT_ID}
+  client_secret: ${GITHUB_TELEPORT_CLIENT_SECRET}
+  redirect_url: https://teleport.${DOMAIN}/v1/webapi/github/callback
+  teams_to_roles:
+    - organization: ${GITHUB_ORG}
+      team: platform-viewers
+      roles: [eks-viewer]
+    - organization: ${GITHUB_ORG}
+      team: platform-operators
+      roles: [eks-operator]

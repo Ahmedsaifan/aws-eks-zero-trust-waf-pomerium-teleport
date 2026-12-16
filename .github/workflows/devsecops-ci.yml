@@ -1,0 +1,48 @@
+name: devsecops-ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform -chdir=terraform fmt -check -recursive
+      - run: terraform -chdir=terraform init -backend=false
+      - run: terraform -chdir=terraform validate
+
+  iac-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: tfsec
+        run: docker run --rm -v "$PWD/terraform:/src:ro" aquasec/tfsec:v1.28.14 /src --minimum-severity HIGH
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: checkov
+        run: |
+          pip install "checkov>=3,<4"
+          checkov -d terraform --framework terraform --quiet
+
+  kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: yamllint
+        run: |
+          pip install yamllint
+          yamllint -c .yamllint.yml kubernetes .github
+      - name: kube-linter
+        run: >
+          docker run --rm -v "$PWD/kubernetes:/src:ro" stackrox/kube-linter:v0.7.6
+          lint /src/security-policies /src/teleport/rbac.yaml /src/pomerium/alb-ingress.yaml /src/pomerium/grafana-ingress.yaml
+      - name: dashboard JSON
+        run: python3 -m json.tool kubernetes/monitoring/dashboard-zero-trust.json > /dev/null

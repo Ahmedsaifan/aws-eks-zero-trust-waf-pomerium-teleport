@@ -1,0 +1,31 @@
+# Public edge: ALB + WAF -> Pomerium proxy
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: apps-edge
+  namespace: pomerium
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/backend-protocol: HTTPS
+    alb.ingress.kubernetes.io/healthcheck-protocol: HTTPS
+    alb.ingress.kubernetes.io/healthcheck-path: /ping
+    alb.ingress.kubernetes.io/wafv2-acl-arn: ${WAF_APPS_ACL_ARN}
+spec:
+  ingressClassName: alb
+  tls:
+    - hosts:
+        - "*.apps.${DOMAIN}"
+  rules:
+    - host: "*.apps.${DOMAIN}"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pomerium-proxy
+                port:
+                  number: 443

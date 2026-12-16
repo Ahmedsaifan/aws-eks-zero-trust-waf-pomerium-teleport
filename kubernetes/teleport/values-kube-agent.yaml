@@ -1,0 +1,8 @@
+roles: kube
+proxyAddr: teleport.${DOMAIN}:443
+kubeClusterName: ${CLUSTER_NAME}
+
+# Joins with its Kubernetes service account: no static join token to leak.
+joinParams:
+  method: kubernetes
+  tokenName: kube-agent

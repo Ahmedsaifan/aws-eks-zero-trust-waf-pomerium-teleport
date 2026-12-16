@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana
+  namespace: monitoring
+  annotations:
+    ingress.pomerium.io/pass_identity_headers: "true"
+    ingress.pomerium.io/allow_websockets: "true"
+    ingress.pomerium.io/policy: |
+      - allow:
+          and:
+            - email:
+                is: ${ADMIN_EMAIL}
+spec:
+  ingressClassName: pomerium
+  tls:
+    - hosts:
+        - grafana.apps.${DOMAIN}
+      secretName: grafana-tls
+  rules:
+    - host: grafana.apps.${DOMAIN}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: monitoring-grafana
+                port:
+                  number: 80

@@ -1,0 +1,14 @@
+apiVersion: ingress.pomerium.io/v1
+kind: Pomerium
+metadata:
+  name: global
+spec:
+  secrets: pomerium/bootstrap
+  authenticate:
+    url: https://authenticate.apps.${DOMAIN}
+  identityProvider:
+    provider: github
+    # Secret with keys client_id and client_secret, created by scripts/deploy.sh
+    secret: pomerium/idp
+  certificates:
+    - pomerium/wildcard-tls
