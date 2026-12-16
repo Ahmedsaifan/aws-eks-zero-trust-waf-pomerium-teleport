@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 430" width="1100" height="430" font-family="Arial,Helvetica,sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4a5568"/></marker></defs>
+<rect width="1100" height="430" fill="#ffffff"/>
+<text x="550" y="34" font-size="20" fill="#1a202c" text-anchor="middle" font-weight="700">High-level design: two zero-trust access planes</text>
+<rect x="580" y="58" width="500" height="350" rx="14" fill="none" stroke="#8a94a3" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="830.0" y="82" font-size="14" fill="#4a5568" text-anchor="middle" font-weight="700">Private subnets: Amazon EKS</text>
+<rect x="20" y="165" width="160" height="150" rx="10" fill="#f6f7f9" stroke="#8a94a3" stroke-width="1.8"/>
+<text x="100.0" y="226.0" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="700">Engineers</text>
+<text x="100.0" y="247.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">Browser or tsh</text>
+<text x="100.0" y="266.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">GitHub SSO + MFA</text>
+<rect x="240" y="95" width="270" height="110" rx="10" fill="#fff3e2" stroke="#d9861a" stroke-width="1.8"/>
+<text x="375.0" y="136.0" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="700">AWS WAF + ALB 1</text>
+<text x="375.0" y="157.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">*.apps.example.com</text>
+<text x="375.0" y="176.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">OWASP rules and rate limit</text>
+<rect x="240" y="275" width="270" height="110" rx="10" fill="#fff3e2" stroke="#d9861a" stroke-width="1.8"/>
+<text x="375.0" y="316.0" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="700">AWS WAF + ALB 2</text>
+<text x="375.0" y="337.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">teleport.example.com</text>
+<text x="375.0" y="356.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">Rate limit and IP reputation</text>
+<rect x="600" y="95" width="210" height="110" rx="10" fill="#eaf2ff" stroke="#2f6fd0" stroke-width="1.8"/>
+<text x="705.0" y="136.0" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="700">Pomerium</text>
+<text x="705.0" y="157.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">SSO and access policy</text>
+<text x="705.0" y="176.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">Signs identity JWT</text>
+<rect x="600" y="275" width="210" height="110" rx="10" fill="#f2ecfd" stroke="#7a52c7" stroke-width="1.8"/>
+<text x="705.0" y="316.0" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="700">Teleport</text>
+<text x="705.0" y="337.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">Short-lived certificates</text>
+<text x="705.0" y="356.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">Session recording</text>
+<rect x="860" y="95" width="200" height="110" rx="10" fill="#e9f7ee" stroke="#2e8b57" stroke-width="1.8"/>
+<text x="960.0" y="136.0" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="700">Grafana</text>
+<text x="960.0" y="157.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">and Prometheus</text>
+<text x="960.0" y="176.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">Verifies the JWT</text>
+<rect x="860" y="275" width="200" height="110" rx="10" fill="#e9f7ee" stroke="#2e8b57" stroke-width="1.8"/>
+<text x="960.0" y="316.0" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="700">EKS API</text>
+<text x="960.0" y="337.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">and pods</text>
+<text x="960.0" y="356.0" font-size="13" fill="#4a5568" text-anchor="middle" font-weight="400">No public endpoint*</text>
+<path d="M180 205L238 150" stroke="#4a5568" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+<path d="M180 275L238 330" stroke="#4a5568" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+<path d="M510 150L598 150" stroke="#4a5568" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+<path d="M810 150L858 150" stroke="#4a5568" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+<path d="M510 330L598 330" stroke="#4a5568" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+<path d="M810 330L858 330" stroke="#4a5568" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+<text x="550" y="422" font-size="12" fill="#4a5568" text-anchor="middle" font-weight="400">*A temporary, IP-restricted endpoint is used only for the first install.</text>
+</svg>

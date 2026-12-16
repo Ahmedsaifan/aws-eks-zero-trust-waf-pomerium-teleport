@@ -6,22 +6,7 @@ A DevSecOps design that protects web dashboards and cluster access on a private 
 
 ## High-level design
 
-```mermaid
-flowchart LR
-  U[Engineer<br/>browser / tsh] --> W1[AWS WAF + ALB<br/>*.apps]
-  U --> W2[AWS WAF + ALB<br/>teleport]
-  subgraph VPC[Private subnets: Amazon EKS]
-    P[Pomerium<br/>OIDC + policy] -->|signed JWT| G[Grafana]
-    G --> PR[Prometheus]
-    T[Teleport<br/>auth + proxy]
-    A[Teleport kube agent] -->|reverse tunnel| T
-    A --> K[EKS API]
-  end
-  W1 --> P
-  W2 --> T
-  T --> S[(S3 recordings<br/>DynamoDB audit)]
-  G -->|IRSA| CW[CloudWatch WAF metrics]
-```
+![High-level design](docs/images/hld.svg)
 
 | Layer | Tool | Control |
 |---|---|---|
@@ -39,52 +24,7 @@ See [HLD](docs/architecture-hld.md), [LLD](docs/architecture-lld.md) and the [at
 
 Ports, namespaces and trust paths as configured in the code. More detail is in the [LLD document](docs/architecture-lld.md).
 
-```mermaid
-flowchart TB
-  U[Engineer: browser or tsh]
-  subgraph AWS[AWS VPC 10.20.0.0/16]
-    subgraph PUB[Public subnets 10.20.48.0/24 and 10.20.49.0/24]
-      A1[ALB apps :443<br/>WAF: rate limit, IP reputation,<br/>common, bad inputs, SQLi]
-      A2[ALB Teleport :443<br/>WAF: rate limit, IP reputation]
-      NAT[NAT gateway]
-    end
-    subgraph PRIV[Private subnets 10.20.0.0/20 and 10.20.16.0/20: EKS nodes]
-      subgraph NS1[ns pomerium]
-        POM[Pomerium proxy :8443]
-      end
-      subgraph NS2[ns monitoring: default-deny ingress]
-        GRA[Grafana :3000<br/>JWT auth]
-        PRO[Prometheus :9090]
-      end
-      subgraph NS3[ns teleport-system]
-        TP[Teleport auth and proxy<br/>diagnostics :3000]
-        AG[Teleport kube agent]
-      end
-    end
-    API[Private EKS API :443]
-  end
-  subgraph SVC[AWS managed services]
-    CW[CloudWatch]
-    S3[(S3 session recordings, KMS)]
-    DDB[(DynamoDB state and audit)]
-  end
-  U -->|HTTPS, TLS 1.3| A1
-  U -->|HTTPS, TLS 1.3| A2
-  A1 -->|HTTPS| POM
-  A2 -->|HTTPS| TP
-  POM -->|signed JWT| GRA
-  GRA -->|queries| PRO
-  PRO -.->|scrapes metrics| POM
-  PRO -.->|scrapes metrics| TP
-  AG -->|reverse tunnel| TP
-  AG -->|Kubernetes RBAC| API
-  GRA -->|IRSA: read metrics| CW
-  TP -->|IRSA| S3
-  TP -->|IRSA| DDB
-  A1 -.->|WAF logs| CW
-  A2 -.->|WAF logs| CW
-  PRIV -->|outbound| NAT
-```
+![Low-level design](docs/images/lld.svg)
 
 ## Design decisions
 
