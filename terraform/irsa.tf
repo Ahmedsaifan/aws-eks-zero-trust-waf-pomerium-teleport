@@ -1,6 +1,9 @@
 module "lb_controller_irsa" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts"
-  version = "~> 6.0"
+  version = "6.12.0"
+
+  # Registry module is pinned to an exact published version; CKV_TF_1 only recognizes Git commit refs.
+  #checkov:skip=CKV_TF_1:Exact Terraform Registry release version is pinned.
 
   name                                   = "${var.cluster_name}-lb-controller"
   attach_load_balancer_controller_policy = true
@@ -13,7 +16,11 @@ module "lb_controller_irsa" {
   }
 }
 
+# S3 object APIs require an object ARN wildcard; access remains scoped to this bucket.
+#tfsec:ignore:aws-iam-no-policy-wildcards
 data "aws_iam_policy_document" "teleport" {
+  # These S3 object permissions need an object-key wildcard and are scoped to this bucket.
+  #checkov:skip=CKV_AWS_356:S3 object actions require a wildcard key under the exact session bucket.
   statement {
     sid = "DynamoTables"
     actions = [
@@ -84,7 +91,10 @@ resource "aws_iam_policy" "teleport" {
 
 module "teleport_irsa" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts"
-  version = "~> 6.0"
+  version = "6.12.0"
+
+  # Registry module is pinned to an exact published version; CKV_TF_1 only recognizes Git commit refs.
+  #checkov:skip=CKV_TF_1:Exact Terraform Registry release version is pinned.
 
   name     = "${var.cluster_name}-teleport"
   policies = { teleport = aws_iam_policy.teleport.arn }
@@ -98,7 +108,11 @@ module "teleport_irsa" {
 }
 
 # Narrower than the CloudWatchReadOnlyAccess managed policy: metrics only.
+# CloudWatch metric and alarm read APIs do not support resource-level permissions.
+#tfsec:ignore:aws-iam-no-policy-wildcards
 data "aws_iam_policy_document" "grafana" {
+  # CloudWatch metric and alarm read APIs do not support resource-level permissions.
+  #checkov:skip=CKV_AWS_356:CloudWatch read APIs require Resource *.
   statement {
     actions = [
       "cloudwatch:DescribeAlarms",
@@ -119,7 +133,10 @@ resource "aws_iam_policy" "grafana" {
 
 module "grafana_irsa" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts"
-  version = "~> 6.0"
+  version = "6.12.0"
+
+  # Registry module is pinned to an exact published version; CKV_TF_1 only recognizes Git commit refs.
+  #checkov:skip=CKV_TF_1:Exact Terraform Registry release version is pinned.
 
   name     = "${var.cluster_name}-grafana"
   policies = { cloudwatch = aws_iam_policy.grafana.arn }

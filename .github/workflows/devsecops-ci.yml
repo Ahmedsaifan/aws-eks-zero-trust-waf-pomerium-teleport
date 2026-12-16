@@ -41,8 +41,12 @@ jobs:
           pip install yamllint
           yamllint -c .yamllint.yml kubernetes .github
       - name: kube-linter
-        run: >
-          docker run --rm -v "$PWD/kubernetes:/src:ro" stackrox/kube-linter:v0.7.6
-          lint /src/security-policies /src/teleport/rbac.yaml /src/pomerium/alb-ingress.yaml /src/pomerium/grafana-ingress.yaml
+        run: |
+          curl --fail --silent --show-error --location \
+            https://github.com/stackrox/kube-linter/releases/download/v0.7.6/kube-linter-linux \
+            --output "$RUNNER_TEMP/kube-linter"
+          echo "ec00b7a871fe575fdada7e2e4e1fdb61f75693b76ba978d4c577f82a6bd0affa  $RUNNER_TEMP/kube-linter" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/kube-linter"
+          "$RUNNER_TEMP/kube-linter" lint kubernetes/security-policies kubernetes/teleport/rbac.yaml kubernetes/pomerium/alb-ingress.yaml kubernetes/pomerium/grafana-ingress.yaml
       - name: dashboard JSON
         run: python3 -m json.tool kubernetes/monitoring/dashboard-zero-trust.json > /dev/null

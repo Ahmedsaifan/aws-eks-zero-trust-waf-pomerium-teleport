@@ -1,6 +1,8 @@
 data "aws_caller_identity" "current" {}
 
 data "aws_availability_zones" "available" {
+  # Only the first two available zones are selected below; the subnet count cannot expand.
+  #checkov:skip=CKV_AWS_394:AZs are sliced to two for this lab, keeping the subnet count fixed.
   state = "available"
 }
 
@@ -11,7 +13,10 @@ locals {
 
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
-  version = "~> 6.0"
+  version = "6.9.0"
+
+  # Registry module is pinned to an exact published version; CKV_TF_1 only recognizes Git commit refs.
+  #checkov:skip=CKV_TF_1:Exact Terraform Registry release version is pinned.
 
   name = var.cluster_name
   cidr = var.vpc_cidr
@@ -33,9 +38,14 @@ module "vpc" {
   private_subnet_tags = { "kubernetes.io/role/internal-elb" = 1 }
 }
 
+# Nodes need outbound access through the private subnets' NAT gateway for bootstrap and image pulls.
+#tfsec:ignore:aws-ec2-no-public-egress-sgr
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
-  version = "~> 21.0"
+  version = "21.30.2"
+
+  # Registry module is pinned to an exact published version; CKV_TF_1 only recognizes Git commit refs.
+  #checkov:skip=CKV_TF_1:Exact Terraform Registry release version is pinned.
 
   name               = var.cluster_name
   kubernetes_version = var.kubernetes_version
@@ -72,6 +82,11 @@ module "eks" {
       min_size       = 2
       desired_size   = 3
       max_size       = 4
+      metadata_options = {
+        http_endpoint               = "enabled"
+        http_tokens                 = "required"
+        http_put_response_hop_limit = 2
+      }
     }
   }
 }

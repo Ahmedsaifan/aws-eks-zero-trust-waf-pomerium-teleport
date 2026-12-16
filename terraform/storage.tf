@@ -1,4 +1,8 @@
 data "aws_iam_policy_document" "data_key" {
+  # The root principal retains key administration; CloudWatch access is constrained by log-group encryption context.
+  #checkov:skip=CKV_AWS_109:KMS key administration is limited to this account root and service use is condition-scoped.
+  #checkov:skip=CKV_AWS_111:KMS key administration is limited to this account root and service use is condition-scoped.
+  #checkov:skip=CKV_AWS_356:KMS key policies use Resource * because the policy is attached to this single key.
   statement {
     sid       = "AccountAdmin"
     actions   = ["kms:*"]
@@ -36,6 +40,11 @@ resource "aws_kms_key" "data" {
 }
 
 resource "aws_s3_bucket" "sessions" {
+  # Lab session recordings intentionally have no event consumer, replication target, or separate access-log bucket.
+  #checkov:skip=CKV2_AWS_62:No event-driven consumer is part of this single-region lab.
+  #checkov:skip=CKV_AWS_144:Cross-region replication would require a second region and incur lab costs.
+  #checkov:skip=CKV_AWS_18:A separate access-log bucket is outside this cost-conscious lab scope.
+  #checkov:skip=CKV2_AWS_61:Session recordings are retained for audit until an operator deletes them.
   bucket = "${var.cluster_name}-sessions-${local.account_id}"
 }
 

@@ -15,6 +15,9 @@ locals {
 }
 
 resource "aws_wafv2_web_acl" "this" {
+  # The app ACL includes KnownBadInputs; Checkov cannot resolve this dynamic rule list.
+  # The Teleport ACL deliberately omits body/content rules to preserve its long-lived protocol traffic.
+  #checkov:skip=CKV_AWS_192:KnownBadInputs is included for apps; Teleport excludes content inspection by design.
   for_each = local.web_acls
 
   name  = "${var.cluster_name}-${each.key}"
@@ -94,6 +97,8 @@ resource "aws_wafv2_web_acl" "this" {
 }
 
 resource "aws_cloudwatch_log_group" "waf" {
+  # Thirty-day log retention is the documented cost-conscious lab setting.
+  #checkov:skip=CKV_AWS_338:One-year retention is intentionally not enabled for this short-lived lab.
   for_each = local.web_acls
 
   # WAF requires the aws-waf-logs- prefix.

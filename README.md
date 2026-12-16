@@ -31,6 +31,8 @@ flowchart LR
 | Observability | Prometheus + Grafana | Auth, WAF and cluster metrics |
 | Delivery | Terraform, Helm, GitHub Actions | tfsec, checkov, kube-linter, yamllint |
 
+GitHub Actions runs formatting, Terraform validation, and static security checks only. It does not deploy infrastructure and does not require AWS credentials.
+
 See [HLD](docs/architecture-hld.md), [LLD](docs/architecture-lld.md) and the [attack simulation lab](docs/attack-simulation-lab.md).
 
 ## Design decisions

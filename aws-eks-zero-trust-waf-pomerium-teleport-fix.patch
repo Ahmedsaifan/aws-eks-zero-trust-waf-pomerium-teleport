@@ -1,0 +1,197 @@
+diff --git a/.github/workflows/devsecops-ci.yml b/.github/workflows/devsecops-ci.yml
+index f06cb66..52c5333 100644
+--- a/.github/workflows/devsecops-ci.yml
++++ b/.github/workflows/devsecops-ci.yml
+@@ -41,8 +41,12 @@ jobs:
+           pip install yamllint
+           yamllint -c .yamllint.yml kubernetes .github
+       - name: kube-linter
+-        run: >
+-          docker run --rm -v "$PWD/kubernetes:/src:ro" stackrox/kube-linter:v0.7.6
+-          lint /src/security-policies /src/teleport/rbac.yaml /src/pomerium/alb-ingress.yaml /src/pomerium/grafana-ingress.yaml
++        run: |
++          curl --fail --silent --show-error --location \
++            https://github.com/stackrox/kube-linter/releases/download/v0.7.6/kube-linter-linux \
++            --output "$RUNNER_TEMP/kube-linter"
++          echo "ec00b7a871fe575fdada7e2e4e1fdb61f75693b76ba978d4c577f82a6bd0affa  $RUNNER_TEMP/kube-linter" | sha256sum --check
++          chmod +x "$RUNNER_TEMP/kube-linter"
++          "$RUNNER_TEMP/kube-linter" lint kubernetes/security-policies kubernetes/teleport/rbac.yaml kubernetes/pomerium/alb-ingress.yaml kubernetes/pomerium/grafana-ingress.yaml
+       - name: dashboard JSON
+         run: python3 -m json.tool kubernetes/monitoring/dashboard-zero-trust.json > /dev/null
+diff --git a/README.md b/README.md
+index 36f7dc6..ecc5d81 100644
+--- a/README.md
++++ b/README.md
+@@ -31,6 +31,8 @@ flowchart LR
+ | Observability | Prometheus + Grafana | Auth, WAF and cluster metrics |
+ | Delivery | Terraform, Helm, GitHub Actions | tfsec, checkov, kube-linter, yamllint |
+ 
++GitHub Actions runs formatting, Terraform validation, and static security checks only. It does not deploy infrastructure and does not require AWS credentials.
++
+ See [HLD](docs/architecture-hld.md), [LLD](docs/architecture-lld.md) and the [attack simulation lab](docs/attack-simulation-lab.md).
+ 
+ ## Design decisions
+diff --git a/terraform/irsa.tf b/terraform/irsa.tf
+index 9b09082..f46bc30 100644
+--- a/terraform/irsa.tf
++++ b/terraform/irsa.tf
+@@ -1,6 +1,9 @@
+ module "lb_controller_irsa" {
+   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts"
+-  version = "~> 6.0"
++  version = "6.12.0"
++
++  # Registry module is pinned to an exact published version; CKV_TF_1 only recognizes Git commit refs.
++  #checkov:skip=CKV_TF_1:Exact Terraform Registry release version is pinned.
+ 
+   name                                   = "${var.cluster_name}-lb-controller"
+   attach_load_balancer_controller_policy = true
+@@ -13,7 +16,11 @@ module "lb_controller_irsa" {
+   }
+ }
+ 
++# S3 object APIs require an object ARN wildcard; access remains scoped to this bucket.
++#tfsec:ignore:aws-iam-no-policy-wildcards
+ data "aws_iam_policy_document" "teleport" {
++  # These S3 object permissions need an object-key wildcard and are scoped to this bucket.
++  #checkov:skip=CKV_AWS_356:S3 object actions require a wildcard key under the exact session bucket.
+   statement {
+     sid = "DynamoTables"
+     actions = [
+@@ -84,7 +91,10 @@ resource "aws_iam_policy" "teleport" {
+ 
+ module "teleport_irsa" {
+   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts"
+-  version = "~> 6.0"
++  version = "6.12.0"
++
++  # Registry module is pinned to an exact published version; CKV_TF_1 only recognizes Git commit refs.
++  #checkov:skip=CKV_TF_1:Exact Terraform Registry release version is pinned.
+ 
+   name     = "${var.cluster_name}-teleport"
+   policies = { teleport = aws_iam_policy.teleport.arn }
+@@ -98,7 +108,11 @@ module "teleport_irsa" {
+ }
+ 
+ # Narrower than the CloudWatchReadOnlyAccess managed policy: metrics only.
++# CloudWatch metric and alarm read APIs do not support resource-level permissions.
++#tfsec:ignore:aws-iam-no-policy-wildcards
+ data "aws_iam_policy_document" "grafana" {
++  # CloudWatch metric and alarm read APIs do not support resource-level permissions.
++  #checkov:skip=CKV_AWS_356:CloudWatch read APIs require Resource *.
+   statement {
+     actions = [
+       "cloudwatch:DescribeAlarms",
+@@ -119,7 +133,10 @@ resource "aws_iam_policy" "grafana" {
+ 
+ module "grafana_irsa" {
+   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts"
+-  version = "~> 6.0"
++  version = "6.12.0"
++
++  # Registry module is pinned to an exact published version; CKV_TF_1 only recognizes Git commit refs.
++  #checkov:skip=CKV_TF_1:Exact Terraform Registry release version is pinned.
+ 
+   name     = "${var.cluster_name}-grafana"
+   policies = { cloudwatch = aws_iam_policy.grafana.arn }
+diff --git a/terraform/main.tf b/terraform/main.tf
+index 54668dd..e748728 100644
+--- a/terraform/main.tf
++++ b/terraform/main.tf
+@@ -1,6 +1,8 @@
+ data "aws_caller_identity" "current" {}
+ 
+ data "aws_availability_zones" "available" {
++  # Only the first two available zones are selected below; the subnet count cannot expand.
++  #checkov:skip=CKV_AWS_394:AZs are sliced to two for this lab, keeping the subnet count fixed.
+   state = "available"
+ }
+ 
+@@ -11,7 +13,10 @@ locals {
+ 
+ module "vpc" {
+   source  = "terraform-aws-modules/vpc/aws"
+-  version = "~> 6.0"
++  version = "6.9.0"
++
++  # Registry module is pinned to an exact published version; CKV_TF_1 only recognizes Git commit refs.
++  #checkov:skip=CKV_TF_1:Exact Terraform Registry release version is pinned.
+ 
+   name = var.cluster_name
+   cidr = var.vpc_cidr
+@@ -33,9 +38,14 @@ module "vpc" {
+   private_subnet_tags = { "kubernetes.io/role/internal-elb" = 1 }
+ }
+ 
++# Nodes need outbound access through the private subnets' NAT gateway for bootstrap and image pulls.
++#tfsec:ignore:aws-ec2-no-public-egress-sgr
+ module "eks" {
+   source  = "terraform-aws-modules/eks/aws"
+-  version = "~> 21.0"
++  version = "21.30.2"
++
++  # Registry module is pinned to an exact published version; CKV_TF_1 only recognizes Git commit refs.
++  #checkov:skip=CKV_TF_1:Exact Terraform Registry release version is pinned.
+ 
+   name               = var.cluster_name
+   kubernetes_version = var.kubernetes_version
+@@ -72,6 +82,11 @@ module "eks" {
+       min_size       = 2
+       desired_size   = 3
+       max_size       = 4
++      metadata_options = {
++        http_endpoint               = "enabled"
++        http_tokens                 = "required"
++        http_put_response_hop_limit = 2
++      }
+     }
+   }
+ }
+diff --git a/terraform/storage.tf b/terraform/storage.tf
+index 03c9a7b..f065f2e 100644
+--- a/terraform/storage.tf
++++ b/terraform/storage.tf
+@@ -1,4 +1,8 @@
+ data "aws_iam_policy_document" "data_key" {
++  # The root principal retains key administration; CloudWatch access is constrained by log-group encryption context.
++  #checkov:skip=CKV_AWS_109:KMS key administration is limited to this account root and service use is condition-scoped.
++  #checkov:skip=CKV_AWS_111:KMS key administration is limited to this account root and service use is condition-scoped.
++  #checkov:skip=CKV_AWS_356:KMS key policies use Resource * because the policy is attached to this single key.
+   statement {
+     sid       = "AccountAdmin"
+     actions   = ["kms:*"]
+@@ -36,6 +40,11 @@ resource "aws_kms_key" "data" {
+ }
+ 
+ resource "aws_s3_bucket" "sessions" {
++  # Lab session recordings intentionally have no event consumer, replication target, or separate access-log bucket.
++  #checkov:skip=CKV2_AWS_62:No event-driven consumer is part of this single-region lab.
++  #checkov:skip=CKV_AWS_144:Cross-region replication would require a second region and incur lab costs.
++  #checkov:skip=CKV_AWS_18:A separate access-log bucket is outside this cost-conscious lab scope.
++  #checkov:skip=CKV2_AWS_61:Session recordings are retained for audit until an operator deletes them.
+   bucket = "${var.cluster_name}-sessions-${local.account_id}"
+ }
+ 
+diff --git a/terraform/waf.tf b/terraform/waf.tf
+index a0e4a35..ae5209a 100644
+--- a/terraform/waf.tf
++++ b/terraform/waf.tf
+@@ -15,6 +15,9 @@ locals {
+ }
+ 
+ resource "aws_wafv2_web_acl" "this" {
++  # The app ACL includes KnownBadInputs; Checkov cannot resolve this dynamic rule list.
++  # The Teleport ACL deliberately omits body/content rules to preserve its long-lived protocol traffic.
++  #checkov:skip=CKV_AWS_192:KnownBadInputs is included for apps; Teleport excludes content inspection by design.
+   for_each = local.web_acls
+ 
+   name  = "${var.cluster_name}-${each.key}"
+@@ -94,6 +97,8 @@ resource "aws_wafv2_web_acl" "this" {
+ }
+ 
+ resource "aws_cloudwatch_log_group" "waf" {
++  # Thirty-day log retention is the documented cost-conscious lab setting.
++  #checkov:skip=CKV_AWS_338:One-year retention is intentionally not enabled for this short-lived lab.
+   for_each = local.web_acls
+ 
+   # WAF requires the aws-waf-logs- prefix.
